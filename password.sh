@@ -8,13 +8,13 @@ wordgen(){
 # Usernames Generation
 usergen(){
     echo -e "\nGENERATING USERNAMES\n"
-    /home/damuna/tools/username-anarchy/username-anarchy -i $1 > gen_users.txt
+    /home/damuna/TOOLS/username-anarchy/username-anarchy -i $1 > gen_users.txt
 }
 
 # Hashcat cracking
 hashcrack() {
     local hash_file="$1"
-    local wordlist="${2:-$HOME/wordlists/rockyou.txt}"
+    local wordlist="${2:-/usr/share/wordlists/rockyou.txt}"
 
     if [[ -z "$hash_file" ]]; then
         echo "[!] Error: You must provide a hash file." >&2
@@ -52,7 +52,7 @@ hashcrack() {
         echo "[*] Trying hash mode: $mode"
         echo "============================================================"
 
-        /home/damuna/tools/HASHCAT/hashcat-7.1.2/hashcat.bin -m "$mode" "$hash_file" "$wordlist" --force
+        hashcat -m "$mode" "$hash_file" "$wordlist" --force
 
         local cracked
         cracked=$(hashcat -m "$mode" --show "$hash_file")
