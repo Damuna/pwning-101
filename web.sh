@@ -76,29 +76,27 @@ crawl() {
     cur=$(pwd)
     if [[ -z $2 ]]
     then
-        katana -u $1 -d 4 -ob -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
+        katana -u $1 -ef jpg,jpeg,gif,css,tif,tiff,png,ttf,woff,woff2,ico,avif -ob -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
     else
         read logout_path\?"- Input logout endpoint to avoid crawling (eg /account-logout): "
-        katana -u $1 -d 4 -H "Cookie: $2" -cos "${logout_path}(/|$|\?)" -ob -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
+        katana -u $1 -H "Cookie: $2" -cos "${logout_path}(/|$|\?)" -ef jpg,jpeg,gif,css,tif,tiff,png,ttf,woff,woff2,ico,avif -ob -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
     fi
 
-    echo -e "\n[+] EXTRACTING ALL ENDPOINTS\n"
+    echo -e "\n[+] EXTRACTING VALID ENDPOINTS\n"
     if [[ -f crawled_${dom}_${salt}.txt ]]
     then
-        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tr -d '"' | anew -q endpoints_$dom.txt || true
+        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep -vE '\.js($|\?)' | grep -v ? | tr -d '"' | anew -q endpoints_$dom.txt || true
     fi
     [[ -f endpoints_$dom.txt ]] || : > endpoints_$dom.txt
-    head -n 10 endpoints_$dom.txt 2>/dev/null || true
-    echo -e "---[$(wc -l < endpoints_$dom.txt 2>/dev/null || echo 0) in total]---"
+    cat endpoints_$dom.txt 2>/dev/null || true
 
     echo -e "\n[+] EXTRACTING GET QUERIES\n"
     if [[ -f crawled_${dom}_${salt}.txt ]]
     then
-        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tr -d '"' | qsreplace FUZZ 2>/dev/null | grep FUZZ 2>/dev/null | anew -q queries_$dom.txt || true
+        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tr -d '"' | grep ? 2>/dev/null | anew -q queries_$dom.txt || true
     fi
     [[ -f queries_$dom.txt ]] || : > queries_$dom.txt
-    head -n 10 queries_$dom.txt 2>/dev/null || true
-    echo -e "---[$(wc -l < queries_$dom.txt 2>/dev/null || echo 0) in total]---"
+    cat queries_$dom.txt 2>/dev/null || true
 
     echo -e "\n[+] EXTRACTING FORMS\n"
     if [[ -f crawled_${dom}_${salt}.txt ]]
@@ -114,11 +112,10 @@ crawl() {
     echo -e "\n[+] EXTRACTING JS FILES\n"
     if [[ -f crawled_${dom}_${salt}.txt ]]
     then
-        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep '\.js' 2>/dev/null | tr -d '"' | anew -q js_files_$dom.txt || true
+        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep -E '\.js($|\?)' 2>/dev/null | tr -d '"' | anew -q js_files_$dom.txt || true
     fi
     [[ -f js_files_$dom.txt ]] || : > js_files_$dom.txt
-    head -n 10 js_files_$dom.txt 2>/dev/null || true
-    echo -e "---[$(wc -l < js_files_$dom.txt 2>/dev/null || echo 0) in total]---"
+    cat js_files_$dom.txt 2>/dev/null || true
 }
 
 # Extension Selector Function
