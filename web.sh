@@ -153,16 +153,12 @@ extfuzz(){
     ffuf -H "Cookie: $cookie" -mc all -fc 400,503,429,404,500 -ac -acs advanced -ic -u $1/FUZZ -c -t 15 -w /home/damuna/wordlists/filenames.txt -e $ext 
 }
 
-# Directory Discovery
 dirfuzz(){
-    local target=$1
-    local cookie=${2:-"rand=rand"}
+    echo -e "-----------------DIRECTORY FUZZING------------------\n"
+    dom=$(echo $1 | unfurl format %d)
 
-    echo -e "-----------------NON RECURSIVE DIRECTORY FUZZING------------------\n"
-    ffuf -H "Cookie: $cookie" -ac -acs advanced -mc all -ic -u $1/FUZZ -t 20 -c -w ~/wordlists/directories.txt
-    
-    echo -e "-----------------RECURSIVE DIRECTORY FUZZING------------------\n"
-    ffuf -H "Cookie: $cookie" -ac -acs advanced -ic -mc all -r -u $1/FUZZ -c -t 20 -w ~/wordlists/directories.txt
+    echo -e "\n[+] SEARCHING FILES / DIRECTORIES\n"
+    feroxbuster --auto-tune --quiet -E -B -g -C 404 --scan-dir-listings -n -r -k --unique -A -w ~/WORDLISTS/sorted_content_seclists.txt -u $1
 }
 
 #TMUX web scan
