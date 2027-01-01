@@ -523,50 +523,20 @@ metash(){
     fi
 }
 
-ssp() {
-    # vulnx update (use -u; --update/-update also works on newer builds)
-    vulnx -u >/dev/null 2>&1 || true
-
-    if [[ -z "$1" ]]; then
-        echo "Usage: ssp <product/keyword>"
-        echo "Example: ssp 'camaleon cms'"
-        return 1
-    fi
-
-    local query="$1"
-    local sanitized
-    sanitized=$(printf '%s' "$query" | tr ' ' '_' | tr -cd '[:alnum:]_-')
-    [[ -z "$sanitized" ]] && sanitized="query"
-
-    local outfile="exploits_${sanitized}.json"
-    echo -e "\n[+] SEARCHING CVEs FOR \"${query}\"\n"
-
-    # -q  : query (NO "search" subcommand, NO --limit flag)
-    # -json : JSON output (NDJSON, one object per line → jq -s to slurp)
-    # -silent : suppress banner so nothing pollutes stdout
-    vulnx -q "$query" -json -silent 2>/dev/null \
-        | jq -s '
-              map({
-                  CVE_ID:      (.cve_id // .id // .doc_id // "N/A"),
-                  Type:        (.vulnerability_type // .type // "N/A"),
-                  Severity:    (.severity // "N/A"),
-                  CVSS:        (.cvss_score // null),
-                  Description: (.description // "N/A"),
-                  POC_URLs:    ([ (.pocs // [])[] |
-                                   (if type == "string" then .
-                                    else (.url // empty) end) ])
-              })
-              | map(select(.POC_URLs | length > 0))
-              | sort_by(.CVE_ID | tostring | split("-") |
-                        [ (.[1] // "0" | tonumber? // 0),
-                          (.[2] // "0" | tonumber? // 0) ])
-              | reverse
-          ' | tee "$outfile"
-
-    local count
-    count=$(jq 'length' "$outfile" 2>/dev/null || echo 0)
-    echo -e "\n[+] Found ${count} CVEs with POCs → ${outfile}"
-    ${EDITOR:-nano} "$outfile"
+ssp(){
+    echo -e "\n[+] SEARCHING EXPLOITABLE CVEs FOR \"$1\"...\n"
+    vulnx search "$1" -j --poc --silent --all --sort-desc cve_created_at --fields cve_id,description,name,severity | jq '.results' > exploits_$1.txt
+    echo -e "\n[+] SAVED ALL CVEs in \"exploits_$1.txt\", SEARCHING GITHUB POCs...\n"
+    cat exploits_$1.txt | jq '.[].cve_id' | tr -d '"' > /tmp/exploits_cves_$1.txt
+    while read cve; do
+        cve_feed=$(curl -ksL "https://poc-in-github.motikan2010.net/api/v1/?cve_id=$cve" | jq '.pocs.[].html_url' | tr -d '"')
+        if [[ ! -z $cve_feed ]]; then
+            echo -e "------------$cve-----------"
+            echo $cve_feed
+            echo -e "-------------------------------------\n"
+        fi
+        sleep 1
+    done < /tmp/exploits_cves_$1.txt
 }
 
 # Add/Extend Host Mappings of /etc/hosts
