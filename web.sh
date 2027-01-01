@@ -2,6 +2,7 @@ techscan(){
         salt=$(openssl rand -hex 4)
         host=$(echo $1 | unfurl format %d)
         port=$(echo $1 | unfurl format %P)
+        cur=$(pwd)
 
         echo -e "\n[+] HTTPX FINGERPRINTING\n"
         echo $1 | httpx -sc -cl -ct -fr -efqdn -ip -td -cpe -title -pipeline -http2 -ws -vhost -asn -location -server -cdn -cname -tls-grab -silent -json | jq
@@ -18,14 +19,26 @@ techscan(){
         echo -e "\n[+] TRACK REQUEST\n"
         curl -kisSLX TRACK -D - $1 -o /dev/null
 
+        echo -e "\n[+] HTTP SECURITY HEADERS\n"
+        hauditor -t $1 | awk '/Analyzing/{f=1;next} f'
+
         echo -e "\n[+] IIS SHORT SCANNING\n"
         sns -u $1 --check > /tmp/sns_$host && chk=$(cat /tmp/sns_$host | grep -v "Target is not vulnerable")
         if [[ ! -z $chk ]]; then
             sns -u $1 -t 15
         fi
 
+        echo -e "\n[+] WebDAV CONNECTION\n"
+        davtest -url $1 -cleanup -nocreate
+
+        echo -e "\n[+] JS LIBRARIES\n"
+        retire-site-scanner $1
+
+        echo -e "\n[+] NUCLEI HTTP SCANNING\n"
+        nuclei -t http/ -headless -no-httpx -es info -silent -u $1
+
         if [[ $(echo $1 | unfurl format %s) == "https" ]]; then
-            echo -e "\n[+] SSL VULNERABILITIES\n"
+            echo -e "\n[+] SSL SCANNING\n"
             mkdir -p /tmp/sslpwn_$host && cd /tmp/sslpwn_$host
             sslpwn --scan --no-vpn $1 2>/dev/null >/dev/null
             if [[ ! -z $port ]]; then
@@ -33,10 +46,8 @@ techscan(){
             else
                 cat ./reports/$host/report.txt
             fi
+            cd $cur && echo "\n"
         fi
-
-        echo -e "\n[+] NUCLEI HTTP SCANNING\n"
-        nuclei -t http/ -headless -no-httpx -es info -u $1
 
         echo -e "\n[+] NIKTO SCANNING\n"
         nikto -h $host:$port -ask=no -Tuning 1 2 3 5 b d
@@ -106,7 +117,7 @@ crawl() {
     head -n 5 js_files_$dom.txt 2>/dev/null || true
     echo -e "---[$(wc -l < js_files_$dom.txt 2>/dev/null || echo 0) in total]---"
 
-    echo -e "\n[+] WSS REQUESTS\n"
+    echo -e "\n[+] WEBSOCKET REQUESTS\n"
     cat crawled_${dom}_${salt}.txt | grep -i 'websocket(' -i | jq '.request.endpoint' | tr -d '"' | tee wss_requests_$dom.txt
 
     echo -e "\n[+] XHR REQUESTS\n"
@@ -211,20 +222,11 @@ vhost(){
 
 # GET/POST/Header discovery
 paramscan(){
-    vared -p "INPUT THE WORDLIST for vhosts (leave empty to use burp-parameter): " -c wd
-    if [[ -z $wd ]]; then
-        wd=~/wordlists/parameters.txt
-    fi
-    read -r cookie\?"INPUT SESSION COOKIE IF NEEDED (KEY1=VAL1;KEY2=VAL2): "
-    if [[ -z $cookie ]]; then
-        cookie="rand=rand"
-    fi
+    echo "\nX8 SEARCH (GET / POST)\n"
+    x8 -u $1 -X GET POST -w /usr/share/seclists/Discovery/Web-Content/burp-parameter-names.txt
 
-    echo "\nX8 SEARCH (GET/POST)\n"    
-    x8 -u $1 -H "Cookie: $cookie" -X GET POST -w $wd
-
-    echo -e "\nX8 SEARCH (JSON)\n"
-    x8 -u $1 -H "Cookie: $cookie" -X POST -w $wd -t json
+    echo -e "\nX8 SEARCH (JSON POST)\n"
+    x8 -u $1 -X POST -w /usr/share/seclists/Discovery/Web-Content/burp-parameter-names.txt -t json
 }
 
 # Wordpress Scanner
@@ -381,9 +383,14 @@ osscan(){
     cd $cur
 }
 
-# Fuzzing of a GET parameter
+# GET Query fuzzing
 paramfuzz(){
-    nuclei -u $1 -headless -dast
+    echo -e "\n[+] FUZZING QUERY \"$1\" USING NUCLEI DAST TEMPLATES\n"
+    if [[ ! -f $1 ]]; then
+        nuclei -headless -dast -t dast/ -u $1
+    else
+        nuclei -headless -ss template-spray -dast -t dast/ -l $1
+    fi
 }
 
 # Web Server Path Generator
