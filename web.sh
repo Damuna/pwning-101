@@ -1,33 +1,46 @@
-# HTTP Tech Scanning function
 techscan(){
-    echo -e "------------TECHNOLOGY SCANNING \"$1\"----------------"
-    host=$(echo $1 | unfurl format %d)
-    port=$(echo $1 | unfurl format %P)
+        salt=$(openssl rand -hex 4)
+        host=$(echo $1 | unfurl format %d)
+        port=$(echo $1 | unfurl format %P)
 
-    echo -e "\nSERVER HEADER\n"
-    curl -kIL $1
+        echo -e "\n[+] HTTPX FINGERPRINT\n"
+        echo $1 | httpx -sc -cl -ct -fr -efqdn -ip -td -cpe -title -pipeline -http2 -ws -vhost -asn -location -server -cdn -cname -tls-grab -silent -json | jq
 
-    echo -e "\nDEFAULT ALLOWED METHODS\n"
-    curl -kILX OPTIONS $1
+        echo -e "\n[+] HTTP HEADERS\n"
+        echo -e "\n- HEAD Request"
+        curl -kisLX HEAD $1
+        echo -e "\n- Security Headers"
+        hauditor -t $1
 
-    if [[ $(echo $1 | unfurl format %s) == "https" ]]; then 
-        if [[ -z $port ]]; then
-            port=443
+        echo -e "\n[+] HTTP METHODS\n"
+        echo -e "\n- OPTIONS Request"
+        curl -kisLX OPTIONS $1
+        echo -e "\n- WebDAV Methods"
+        davtest --url $1
+        echo -e "\n- TRACE Request\n"
+        curl -kisLX TRACE $1
+        echo -e "\n- TRACK Request\n"
+        curl -kisLX TRACK $1
+
+        echo -e "\n[+] IIS SHORT SCANNING\n"
+        sns -u $1 --check > /tmp/sns_$host && chk=$(cat /tmp/sns_$host | grep -v "Target is not vulnerable")
+        if [[ ! -z $chk ]]; then
+            sns -u $1 -t 15
         fi
-        echo -e "\nTESTING WITH SSLYZE / HEARTBLEED\n"
-        sslyze $host:$port
-        Heartbleed $1
-    else
-        if [[ -z $port ]]; then
-            port=80
+
+        if [[ $(echo $1 | unfurl format %s) == "https" ]]; then
+            echo -e "\n[+] SCANNING FOR SSL VULNERABILITIES\n"
+            sslpwn --scan $1
         fi
-    fi
 
-    echo -e "\nCHECKING WAF PRESENCE\n"
-    wafme0w -t $1 --no-warning --concurrency 15
+        echo -e "\n[+] NUCLEI SCANNING\n"
+        nuclei -t http/ -headless -no-httpx -es info -u $1
 
-    echo -e "\nTECHNOLOGY SCANNING\n"
-    whatweb -a 3 $1
+        echo -e "\n[+] NIKTO SCANNING\n"
+        nikto -h $host:$port -ask=no -Tuning 1 2 3 5 b d
+
+        echo -e "\n[+] NMAP HTTP SCANNING\n"
+        sudo nmap -sV -Pn --disable-arp-ping -g 53 --script="http-* and not brute" -p$port $host
 }
 
 crawl() {
