@@ -254,12 +254,7 @@ scan(){
                         echo -e ""
                         read -r brute\?"[+] ZONE TRANSFER FAILED, BRUTEFORCING SUBDOMAINS? (Y/N): "
                         if [[ $brute =~ [yY] ]]; then
-                            cur=$(pwd) && cd /home/damuna/tools/subbrute
-                            python2 subbrute.py $dnsdom -s /usr/share/seclists/Discovery/DNS/subdomains-top1million-110000.txt -r /tmp/ns_$dnsdom.txt
-                            python2 subbrute.py $dnsdom -s /usr/share/seclists/Discovery/DNS/namelist.txt -r /tmp/ns_$dnsdom.txt
-                            python2 subbrute.py $dnsdom -s /usr/share/seclists/Discovery/DNS/sortedcombined-knock-dnsrecon-fierce-reconng.txt -r /tmp/ns_$dnsdom.txt
-                            python2 subbrute.py $dnsdom -s /usr/share/seclists/Discovery/DNS/combined_subdomains.txt -r /tmp/ns_$dnsdom.txt
-                            cd $cur
+                            subbrute.py $dnsdom -s ~/WORDLISTS/sorted_dns_seclists.txt -r /tmp/ns_$dnsdom.txt
                         fi
                     else
                         echo -e "\n[+] DOMAINS WITH IP RECORDS FOUND BY ZONE TRANSFER\n"
