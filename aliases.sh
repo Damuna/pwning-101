@@ -1,3 +1,4 @@
+alias commit='git add -A && git commit -m "update" && git push'
 alias upd='sudo aptitude update -y && sudo aptitude full-upgrade -y && sudo aptitude autoclean -y'
 alias htb='sudo openvpn /home/damuna/Downloads/lab_Damuna.ovpn'
 alias tunip="ip -o -4 addr show tun0 | awk '{print \$4}' | cut -d'/' -f1"

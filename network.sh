@@ -17,7 +17,10 @@ tcp(){
 }
 
 udp(){
-    echo -e "\nUDP SCANNING (TOP 100)\n"
+    echo -e "\nUDP SCANNING (UDPX COMMON SERVICES)\n"
+    udpx -t $1
+
+    echo -e "\nUDP SCANNING (TOP 100 NMAP)\n"
     sudo nmap -sU -n -Pn --disable-arp-ping -g 53 -v --top-ports 100 --open $1 -oX /tmp/$1_UDP.txt | grep -iE "^\||[0-9]/udp" | grep -vE "open\|filtered" --color=never
     udp_ports=$(cat /tmp/$1_UDP.txt | xmlstarlet sel -t -v '//port[state/@state="open"]/@portid' -nl | paste -s -d, -)
     if [[ ! -z $udp_ports ]]; then
@@ -27,7 +30,7 @@ udp(){
     fi
     sudo rm /tmp/$1_UDP.txt
 
-    echo -e "\nUDP SCANNING (FULL)\n"
+    echo -e "\nUDP SCANNING (FULL NMAP)\n"
     sudo nmap -sU -n -Pn --disable-arp-ping  -g 53 -v -p- --open $1 -oX /tmp/$1_UDP.txt | grep -iE "^\||[0-9]/udp" --color=never
 
     udp_ports=$(cat /tmp/$1_UDP.txt | xmlstarlet sel -t -v '//port[state/@state="open"]/@portid' -nl | paste -s -d, -)
