@@ -6,21 +6,11 @@ techscan(){
         echo -e "\n[+] HTTPX FINGERPRINT\n"
         echo $1 | httpx -sc -cl -ct -fr -efqdn -ip -td -cpe -title -pipeline -http2 -ws -vhost -asn -location -server -cdn -cname -tls-grab -silent -json | jq
 
-        echo -e "\n[+] HTTP HEADERS\n"
-        echo -e "\n- HEAD Request"
+        echo -e "\n[+] HEAD REQUEST\n"
         curl -kisLX HEAD $1
-        echo -e "\n- Security Headers"
-        hauditor -t $1
 
-        echo -e "\n[+] HTTP METHODS\n"
-        echo -e "\n- OPTIONS Request"
-        curl -kisLX OPTIONS $1
-        echo -e "\n- WebDAV Methods"
-        davtest --url $1
-        echo -e "\n- TRACE Request\n"
-        curl -kisLX TRACE $1
-        echo -e "\n- TRACK Request\n"
-        curl -kisLX TRACK $1
+        echo -e "\n[+] OPTIONS REQUEST\n"
+        curl -kisLvX OPTIONS $1 1> /dev/null
 
         echo -e "\n[+] IIS SHORT SCANNING\n"
         sns -u $1 --check > /tmp/sns_$host && chk=$(cat /tmp/sns_$host | grep -v "Target is not vulnerable")
@@ -29,7 +19,7 @@ techscan(){
         fi
 
         if [[ $(echo $1 | unfurl format %s) == "https" ]]; then
-            echo -e "\n[+] SCANNING FOR SSL VULNERABILITIES\n"
+            echo -e "\n[+] SSL VULNERABILITIES\n"
             mkdir -p /tmp/sslpwn_$host && cd /tmp/sslpwn_$host
             sslpwn --scan --no-vpn $1 &>/dev/null
             if [[ ! -z $port ]]; then
@@ -39,7 +29,7 @@ techscan(){
             fi
         fi
 
-        echo -e "\n[+] NUCLEI SCANNING\n"
+        echo -e "\n[+] NUCLEI HTTP SCANNING\n"
         nuclei -t http/ -headless -no-httpx -es info -u $1
 
         echo -e "\n[+] NIKTO SCANNING\n"
