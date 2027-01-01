@@ -17,6 +17,11 @@ listen(){
     sudo rlwrap -car nc -lvnp $1
 }
 
+collab(){
+    echo -e "\n[+] OPENING HTTP COLLABORATOR SERVER\n"
+    interactsh-client -json | jq 'select(.protocol == "http")'
+}
+
 # Meterpreter Listener
 msflisten(){
     if [[ -z $1 ]]; then
