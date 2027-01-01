@@ -1,3 +1,4 @@
+alias upd='sudo aptitude update && sudo aptitude full-upgrade && sudo aptitude autoclean'
 alias htb='sudo openvpn /home/damuna/Downloads/lab_Damuna.ovpn'
 alias tunip="ip -o -4 addr show tun0 | awk '{print \$4}' | cut -d'/' -f1"
 alias gettgtpkinit.py="/home/damuna/tools/PKINITtools/venv/bin/python3 /home/damuna/tools/PKINITtools/gettgtpkinit.py"
