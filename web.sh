@@ -30,7 +30,13 @@ techscan(){
 
         if [[ $(echo $1 | unfurl format %s) == "https" ]]; then
             echo -e "\n[+] SCANNING FOR SSL VULNERABILITIES\n"
-            sslpwn --scan $1
+            mkdir -p /tmp/sslpwn_$host && cd /tmp/sslpwn_$host
+            sslpwn --scan --no-vpn $1 &>/dev/null
+            if [[ ! -z $port ]]; then
+                cat ./reports/${host}_${port}/report.txt
+            else
+                cat ./reports/$host/report.txt
+            fi
         fi
 
         echo -e "\n[+] NUCLEI SCANNING\n"
