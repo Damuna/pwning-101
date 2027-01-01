@@ -526,10 +526,10 @@ metash(){
 ssp(){
     echo -e "\n[+] SEARCHING EXPLOITABLE CVEs FOR \"$1\"...\n"
     vulnx search "$1" -j --poc --silent --all --sort-desc cve_created_at --fields cve_id,description,name,severity | jq '.results' > exploits_$1.txt
-    echo -e "\n[+] SAVED ALL CVEs in \"exploits_$1.txt\", SEARCHING GITHUB POCs...\n"
+    echo -e "\n[+] SAVED ALL CVEs in \"exploits_$1.txt\", SEARCHING GITHUB POCs (MAX 15 DISPLAYED)...\n"
     cat exploits_$1.txt | jq '.[].cve_id' | tr -d '"' > /tmp/exploits_cves_$1.txt
     while read cve; do
-        cve_feed=$(curl -ksL "https://poc-in-github.motikan2010.net/api/v1/?cve_id=$cve" | jq '.pocs.[].html_url' | tr -d '"')
+        cve_feed=$(curl -ksL "https://poc-in-github.motikan2010.net/api/v1/?cve_id=$cve" | jq '.pocs.[].html_url' | tr -d '"' | head -n 15)
         if [[ ! -z $cve_feed ]]; then
             echo -e "------------$cve-----------"
             cat exploits_$1.txt| jq ".[] | select(.cve_id == \"${cve}\")" | jq '.name' && echo ""
