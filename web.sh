@@ -30,63 +30,75 @@ techscan(){
     whatweb -a 3 $1
 }
 
-crawl(){
-    local target=$1
-    local cookie=${2:-"rand=rand"}
+crawl() {
     echo -e "------------------WEB CRAWLING----------------------\n"
     dom=$(echo $1 | unfurl format %d)
+    salt=$(openssl rand -hex 4)
     is_ip=$(echo $dom | grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}')
-    if [[ -z $is_ip ]]; then
+    if [[ -z $is_ip ]]
+    then
         root_dom=$(echo $dom | awk -F. '{print $(NF-1)"."$NF}')
     else
         root_dom=$dom
     fi
-
-    echo -e "\nCRAWLING URL \"$1\" AT DEPTH 3...\n"
-    katana -up &>/dev/null
-    
-    if [[ -n "$cookie" && "$cookie" != "rand=rand" ]]; then
-        katana -u "$target" -H "Cookie: $cookie" -jc -jsl -kf all -aff -fx -td -xhr -j -or -nc -silent -do -cs "$dom" -o crawled_$dom.txt >/dev/null
+    echo -e "\n[+] CRAWLING URL \"$1\" AND SAVING RESULTS IN \"CRAWLING_$dom\" FOLDER...\n"
+    katana -up &> /dev/null
+    mkdir -p CRAWLING_$dom && cd CRAWLING_$dom
+    cur=$(pwd)
+    if [[ -z $2 ]]
+    then
+        katana -u $1 -d 4 -ob -jc -jsl -kf all -aff -fx -tlsi -iqp -pc -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
     else
-        katana -u "$target" -jc -jsl -kf all -aff -fx -td -xhr -j -or -nc -silent -do -cs "$dom" -o crawled_$dom.txt >/dev/null
+        read logout_path\?"- Input logout endpoint to avoid crawling (eg /account-logout): "
+        katana -u $1 -d 4 -H "Cookie: $2" -cos "${logout_path}(/|$|\?)" -ob -jc -jsl -kf all -aff -fx -tlsi -iqp -pc -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
     fi
 
-    echo -e "\n[+] ENDPOINTS\n"
-    cat crawled_$dom.txt | jq 'del(.response.raw,.response.body,.request.raw,.response,.request.tag,.request.attribute,.request.source,.request.custom_fields,.timestamp,.request.headers)' | jq 'select(.request.method == "GET" and (.request.endpoint | test("[?&]") | not))' | jq '.request.endpoint' | tr -d '"' | grep "$root_dom" --color=never
-
-    echo -e "\n[+] SUBDOMAINS\n"
-    cat crawled_$dom.txt | jq 'del(.response.raw,.response.body,.request.raw,.response,.request.tag,.request.attribute,.request.source,.request.custom_fields,.timestamp,.request.headers)' | jq 'select(.request.method == "GET" and (.request.endpoint | test("[?&]") | not))' | jq '.request.endpoint' | tr -d '"' | grep "$root_dom" --color=never | unfurl format %d | grep "$dom" -wxv --color=never | tee -a /tmp/crawled_$dom.txt
-    cat crawled_$dom.txt | jq '.response.body' | grep -Po "\b[A-Za-z0-9][A-Za-z0-9.-]*\.$root_dom\b" --color=never | grep "$dom" -wxv --color=never | tee -a /tmp/crawled_$dom.txt
-    cat /tmp/crawled_$dom.txt | sort -u
-
-    echo -e "\n[+] GET QUERIES\n"
-    cat crawled_$dom.txt | jq 'del(.response.raw,.response.body,.request.raw,.response,.request.tag,.request.attribute,.request.source,.request.custom_fields,.timestamp,.request.headers)' | jq -s 'unique_by(.request.endpoint | sub("\\?.*"; "?"))' | jq 'map(select(.request.method == "GET" and (.request.endpoint | contains("?"))))' | jq 'map(.request.endpoint).[]' | tr -d '"' | grep "$root_dom" | qsreplace FUZZ
-
-    echo -e "\n[+] ENDPOINTS WITH FORMS\n"
-    cat crawled_$dom.txt | jq 'del(.response.raw,.response.body,.request.raw,.response,.request.tag,.request.attribute,.request.source,.request.custom_fields,.timestamp,.request.headers)' | jq 'select(.request.method == "POST")' | jq 'map(.request.endpoint).[]'
-
-    echo -e "\n[+] TECHNOLOGIES\n"
-    cat crawled_$dom.txt | jq '.response.technologies' | jq -s 'add | unique' | jq '.[]'
-
-    echo -e "\n[+] COMMENTS\n"
-    cat crawled_$dom.txt | jq '.response.body' | grep -Po '<!-- \K.*?(?= -->)' | sort -u
-
-    echo -e "\n[+] E_MAILS\n"
-    cat crawled_$dom.txt | jq '.response.body' | stdbuf -oL grep -Eo "[A-Za-z0-9._%+-]+@$root_dom" | stdbuf -oL awk '!seen[$0]++'
-
-    echo -e "\n[+] JS FILES\n"
-    cat crawled_$dom.txt | jq 'del(.response.raw,.response.body,.request.raw,.response,.request.tag,.request.attribute,.request.source,.request.custom_fields,.timestamp,.request.headers)' | grep "\.js" | awk '{print $2}' | tr -d '"' | anew /tmp/js_$dom.txt
-
-    echo -e "\n[+] CHECKING SECRETS IN JS FILES"
-    if [[ -f /tmp/js_$dom.txt && -s /tmp/js_$dom.txt ]]; then
-        cat /tmp/js_$dom.txt | mantra -s
-        rm /tmp/js_$dom.txt
-    else
-        echo "No JS files found to check"
+    echo -e "\n[+] EXTRACTING ALL ENDPOINTS\n"
+    if [[ -f crawled_${dom}_${salt}.txt ]]
+    then
+        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tr -d '"' | anew -q endpoints_$dom.txt || true
     fi
+    [[ -f endpoints_$dom.txt ]] || : > endpoints_$dom.txt
+    head -n 5 endpoints_$dom.txt 2>/dev/null || true
+    echo -e "---[$(wc -l < endpoints_$dom.txt 2>/dev/null || echo 0) in total]---"
 
-    echo -e "\n[+] 404 LINK HIJACKING\n"
-    blc -ro -f -i --filter-level 2 -g "$target" | grep -i HTTP_404
+    echo -e "\n[+] EXTRACTING GET QUERIES\n"
+    if [[ -f crawled_${dom}_${salt}.txt ]]
+    then
+        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tr -d '"' | qsreplace FUZZ 2>/dev/null | grep FUZZ 2>/dev/null | anew -q queries_$dom.txt || true
+    fi
+    [[ -f queries_$dom.txt ]] || : > queries_$dom.txt
+    head -n 5 queries_$dom.txt 2>/dev/null || true
+    echo -e "---[$(wc -l < queries_$dom.txt 2>/dev/null || echo 0) in total]---"
+
+    echo -e "\n[+] EXTRACTING FORMS\n"
+    if [[ -f crawled_${dom}_${salt}.txt ]]
+    then
+        jq '.response.forms // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tee forms_$dom.txt || true
+    fi
+    [[ -f forms_$dom.txt ]] || : > forms_$dom.txt
+    cat forms_$dom.txt 2>/dev/null || true
+
+    echo -e "\n[+] EXTRACTING DOMAINS\n"
+    cat crawled_${dom}_${salt}.txt| jq '.request.endpoint' | tr -d '"' | unfurl format %d | sort -u
+
+    echo -e "\n[+] EXTRACTING JS FILES\n"
+    if [[ -f crawled_${dom}_${salt}.txt ]]
+    then
+        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep '\.js' 2>/dev/null | tr -d '"' | anew -q js_files_$dom.txt || true
+    fi
+    [[ -f js_files_$dom.txt ]] || : > js_files_$dom.txt
+    head -n 5 js_files_$dom.txt 2>/dev/null || true
+    echo -e "---[$(wc -l < js_files_$dom.txt 2>/dev/null || echo 0) in total]---"
+
+    echo -e "\n[+] WSS REQUESTS\n"
+    cat crawled_${dom}_${salt}.txt | grep -i 'websocket(' -i | jq '.request.endpoint' | tr -d '"' | tee wss_requests_$dom.txt
+
+    echo -e "\n[+] XHR REQUESTS\n"
+    cat crawled_${dom}_${salt}.txt | grep -i 'xmlhttprequest(' | jq '.request.endpoint' | tr -d '"' | tee xhr_requests_$dom.txt
+
+    echo -e "\n[+] FETCH REQUESTS\n"
+    cat crawled_${dom}_${salt}.txt | grep -i 'fetch(' | jq '.request.endpoint' | tr -d '"' | tee fetch_requests_$dom.txt
 }
 
 # Extension Selector Function

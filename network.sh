@@ -9,19 +9,15 @@ portscan() {
 }
 
 tcp(){
-    echo -e "\nTCP (TOP-3000) OPEN SCANNING\n"
-    sudo nmap -sCV -n -Pn --disable-arp-ping -g 53 -v --top-ports 3000 --open $1 | grep -iE "^\||[0-9]/tcp" --color=never
+    echo -e "\nTCP (99%) SCANNING\n"
+    sudo nmap -sCV -n -Pn --disable-arp-ping -g 53 -v --top-ports 3328 --open $1 | grep -iE "^\||[0-9]/tcp" --color=never
 
-    echo -e "\nTCP (FULL) SCANNING\n"
-    sudo nmap -sCV -n -Pn --disable-arp-ping -g 53 -v -p- --reason $1 | grep -iE "^\||[0-9]/tcp" --color=never
-
-    echo -e "\nNUCLEI NETWORK SCAN\n"
-    nuclei -up &>/dev/null && nuclei -ut &>/dev/null
-    nuclei -u $1 -t network/
+    echo -e "\nTCP (100%) SCANNING\n"
+    sudo nmap -sCV -n -Pn --disable-arp-ping -g 53 -v -p- --open $1 | grep -iE "^\||[0-9]/tcp" --color=never
 }
 
 udp(){
-    echo -e "\nUDP SERVICE SCANNING (TOP 100)\n"
+    echo -e "\nUDP SCANNING (TOP 100)\n"
     sudo nmap -sU -n -Pn --disable-arp-ping -g 53 -v --top-ports 100 --open $1 -oX /tmp/$1_UDP.txt | grep -iE "^\||[0-9]/udp" | grep -vE "open\|filtered" --color=never
     udp_ports=$(cat /tmp/$1_UDP.txt | xmlstarlet sel -t -v '//port[state/@state="open"]/@portid' -nl | paste -s -d, -)
     if [[ ! -z $udp_ports ]]; then
@@ -31,8 +27,8 @@ udp(){
     fi
     sudo rm /tmp/$1_UDP.txt
 
-    echo -e "\nUDP FULL BACKGROUND SCANNING\n"
-    sudo nmap -sU -n -Pn --disable-arp-ping  -g 53 -v -p- --reason $1 -oX /tmp/$1_UDP.txt | grep -iE "^\||[0-9]/udp" --color=never
+    echo -e "\nUDP SCANNING (FULL)\n"
+    sudo nmap -sU -n -Pn --disable-arp-ping  -g 53 -v -p- --open $1 -oX /tmp/$1_UDP.txt | grep -iE "^\||[0-9]/udp" --color=never
 
     udp_ports=$(cat /tmp/$1_UDP.txt | xmlstarlet sel -t -v '//port[state/@state="open"]/@portid' -nl | paste -s -d, -)
     if [[ ! -z $udp_ports ]]; then
