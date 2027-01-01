@@ -47,10 +47,10 @@ crawl() {
     cur=$(pwd)
     if [[ -z $2 ]]
     then
-        katana -u $1 -d 4 -ob -jc -jsl -kf all -aff -fx -tlsi -iqp -pc -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
+        katana -u $1 -d 4 -ob -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
     else
         read logout_path\?"- Input logout endpoint to avoid crawling (eg /account-logout): "
-        katana -u $1 -d 4 -H "Cookie: $2" -cos "${logout_path}(/|$|\?)" -ob -jc -jsl -kf all -aff -fx -tlsi -iqp -pc -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
+        katana -u $1 -d 4 -H "Cookie: $2" -cos "${logout_path}(/|$|\?)" -ob -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
     fi
 
     echo -e "\n[+] EXTRACTING ALL ENDPOINTS\n"
