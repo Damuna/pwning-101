@@ -181,12 +181,17 @@ webenum() {
 
 # Virtual Host discovery
 vhost(){
-    host=$(echo $1 | unfurl format %d)
+	dom=$(echo $1 | unfurl format %d) 
+	port=$(echo $1 | unfurl format %P) 
+	scheme=$(echo $1 | unfurl format %s) 
+	[ -z "$port" ] && pport=""  || pport=":$port" 
+	base_url="$scheme://$dom$pport" 
 
-    echo -e "\n-------------------CHECKING HOST MISROUTING\n"
-    wd="/home/damuna/wordlists/vhosts.txt"
-    
-    ffuf -mc all -ac -acs advanced -u $1 -c -w "$wd:FUZZ" -H "Host: FUZZ.$host" "${@:2}"
+    echo -e "\n[+] SEARCHING VIRTUAL HOSTS ON \"$base_url\"\n"
+	ffuf -s -ic -mc all -ac -acs advanced -u "$base_url" -c -w ~/WORDLISTS/sorted_dns_seclists.txt -H "Host: FUZZ.$dom$pport" | while read line
+	do
+		echo "$scheme://$line.$dom$pport"
+	done
 }
 
 # GET/POST/Header discovery
