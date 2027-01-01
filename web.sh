@@ -3,14 +3,20 @@ techscan(){
         host=$(echo $1 | unfurl format %d)
         port=$(echo $1 | unfurl format %P)
 
-        echo -e "\n[+] HTTPX FINGERPRINT\n"
+        echo -e "\n[+] HTTPX FINGERPRINTING\n"
         echo $1 | httpx -sc -cl -ct -fr -efqdn -ip -td -cpe -title -pipeline -http2 -ws -vhost -asn -location -server -cdn -cname -tls-grab -silent -json | jq
 
         echo -e "\n[+] HEAD REQUEST\n"
         curl -kisLX HEAD $1
 
         echo -e "\n[+] OPTIONS REQUEST\n"
-        curl -kisLvX OPTIONS $1 1> /dev/null
+        curl -kisSLX OPTIONS -D - $1 -o /dev/null
+
+        echo -e "\n[+] TRACE REQUEST\n"
+        curl -kisSLX TRACE -D - $1 -o /dev/null
+
+        echo -e "\n[+] TRACK REQUEST\n"
+        curl -kisSLX TRACK -D - $1 -o /dev/null
 
         echo -e "\n[+] IIS SHORT SCANNING\n"
         sns -u $1 --check > /tmp/sns_$host && chk=$(cat /tmp/sns_$host | grep -v "Target is not vulnerable")
@@ -21,7 +27,7 @@ techscan(){
         if [[ $(echo $1 | unfurl format %s) == "https" ]]; then
             echo -e "\n[+] SSL VULNERABILITIES\n"
             mkdir -p /tmp/sslpwn_$host && cd /tmp/sslpwn_$host
-            sslpwn --scan --no-vpn $1 &>/dev/null
+            sslpwn --scan --no-vpn $1 2>/dev/null >/dev/null
             if [[ ! -z $port ]]; then
                 cat ./reports/${host}_${port}/report.txt
             else
