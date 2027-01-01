@@ -523,16 +523,41 @@ metash(){
     fi
 }
 
-# Exploit Research Function
-ssp(){
-    fileout=$(echo "$1" | tr -d ' ' | tr -d '/')
-    echo -e "\n[+] SEARCHING CVE POCs FOR \"$1\"\n"
-    vulnx search $1 --limit 10000 --silent "poc_count:>0" --json | jq '.results[] | {
-    CVE_ID: .cve_id,
-    Vulnerability_Type: .vulnerability_type,
-    Description: .description,
-    POC_URLs: [.pocs[].url],
-}' | tee exploits_$(echo $1 | tr " " "_").txt
+ssp() {
+	vulnx --update
+	if [[ -z "$1" ]]
+	then
+		echo "Usage: ssp <product/keyword>"
+		echo "Example: ssp 'camaleon cms'"
+		return 1
+	fi
+	local query="$1" 
+	local sanitized
+	sanitized=$(echo "$query" | tr ' ' '_' | tr -cd '[:alnum:]_-') 
+	local outfile="exploits_${sanitized}.json" 
+	echo -e "\n[+] SEARCHING CVEs FOR \"${query}\"\n"
+	vulnx search "$query" --limit 1000 --json 2> /dev/null | jq '
+        [
+            .results[]
+            | {
+                CVE_ID:       (.cve_id // .id // .doc_id),
+                Type:         (.vulnerability_type // "N/A"),
+                Severity:     (.severity // "N/A"),
+                CVSS:         (.cvss_score // null),
+                Description:  (.description // "N/A"),
+                POC_URLs:     [ (.pocs // [])[] | .url ]
+            }
+            | select(.POC_URLs | length > 0)
+        ]
+        | sort_by(.CVE_ID | tostring | split("-") | [
+            (.[1] | tonumber? // 0), 
+            (.[2] | tonumber? // 0)
+        ]) | reverse
+    ' | tee "$outfile"
+	local count
+	count=$(jq 'length' "$outfile" 2>/dev/null) 
+	echo -e "\n[+] Found ${count:-0} CVEs with POCs → ${outfile}"
+	${EDITOR:-nano} "$outfile"
 }
 
 # Add/Extend Host Mappings of /etc/hosts
