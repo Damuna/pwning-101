@@ -532,7 +532,7 @@ ssp(){
         cve_feed=$(curl -ksL "https://poc-in-github.motikan2010.net/api/v1/?cve_id=$cve" | jq '.pocs.[].html_url' | tr -d '"')
         if [[ ! -z $cve_feed ]]; then
             echo -e "------------$cve-----------"
-            cat exploits_$1.txt| jq '.[] | select(.cve_id == "$cve")' | jq '.name' && echo ""
+            cat exploits_$1.txt| jq ".[] | select(.cve_id == \"${cve}\")" | jq '.name' && echo ""
             echo $cve_feed
             echo -e "-------------------------------------\n"
         fi
