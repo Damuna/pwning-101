@@ -88,7 +88,7 @@ crawl() {
         jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tr -d '"' | anew -q endpoints_$dom.txt || true
     fi
     [[ -f endpoints_$dom.txt ]] || : > endpoints_$dom.txt
-    head -n 5 endpoints_$dom.txt 2>/dev/null || true
+    head -n 10 endpoints_$dom.txt 2>/dev/null || true
     echo -e "---[$(wc -l < endpoints_$dom.txt 2>/dev/null || echo 0) in total]---"
 
     echo -e "\n[+] EXTRACTING GET QUERIES\n"
@@ -97,7 +97,7 @@ crawl() {
         jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tr -d '"' | qsreplace FUZZ 2>/dev/null | grep FUZZ 2>/dev/null | anew -q queries_$dom.txt || true
     fi
     [[ -f queries_$dom.txt ]] || : > queries_$dom.txt
-    head -n 5 queries_$dom.txt 2>/dev/null || true
+    head -n 10 queries_$dom.txt 2>/dev/null || true
     echo -e "---[$(wc -l < queries_$dom.txt 2>/dev/null || echo 0) in total]---"
 
     echo -e "\n[+] EXTRACTING FORMS\n"
@@ -117,17 +117,8 @@ crawl() {
         jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep '\.js' 2>/dev/null | tr -d '"' | anew -q js_files_$dom.txt || true
     fi
     [[ -f js_files_$dom.txt ]] || : > js_files_$dom.txt
-    head -n 5 js_files_$dom.txt 2>/dev/null || true
+    head -n 10 js_files_$dom.txt 2>/dev/null || true
     echo -e "---[$(wc -l < js_files_$dom.txt 2>/dev/null || echo 0) in total]---"
-
-    echo -e "\n[+] WEBSOCKET REQUESTS\n"
-    cat crawled_${dom}_${salt}.txt | grep -i 'websocket(' -i | jq '.request.endpoint' | tr -d '"' | tee wss_requests_$dom.txt
-
-    echo -e "\n[+] XHR REQUESTS\n"
-    cat crawled_${dom}_${salt}.txt | grep -i 'xmlhttprequest(' | jq '.request.endpoint' | tr -d '"' | tee xhr_requests_$dom.txt
-
-    echo -e "\n[+] FETCH REQUESTS\n"
-    cat crawled_${dom}_${salt}.txt | grep -i 'fetch(' | jq '.request.endpoint' | tr -d '"' | tee fetch_requests_$dom.txt
 }
 
 # Extension Selector Function
