@@ -62,30 +62,31 @@ techscan(){
 crawl() {
     echo -e "------------------WEB CRAWLING----------------------\n"
     dom=$(echo $1 | unfurl format %d)
+
     salt=$(openssl rand -hex 4)
     is_ip=$(echo $dom | grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}')
     if [[ -z $is_ip ]]
     then
-        root_dom=$(echo $dom | awk -F. '{print $(NF-1)"."$NF}')
+        root_dom=$(echo $dom | awk -F"." '{print $(NF-1)"."$NF}')
     else
         root_dom=$dom
     fi
-    echo -e "\n[+] CRAWLING URL \"$1\" AND SAVING RESULTS IN \"CRAWLING_$dom\" FOLDER...\n"
+    echo -e "\n[+] CRAWLING URL \"$1\" AND SAVING RESULTS IN \"CRAWLING_$dom\" FOLDER (DEPTH 2)\n"
     katana -up &> /dev/null
     mkdir -p CRAWLING_$dom && cd CRAWLING_$dom
     cur=$(pwd)
     if [[ -z $2 ]]
     then
-        katana -u $1 -ef jpg,jpeg,gif,css,tif,tiff,png,ttf,woff,woff2,ico,avif -ob -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
+        katana -u $1 -d 2 -ef jpg,jpeg,gif,css,tif,tiff,png,ttf,woff,woff2,ico,avif -ob -or -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
     else
         read logout_path\?"- Input logout endpoint to avoid crawling (eg /account-logout): "
-        katana -u $1 -H "Cookie: $2" -cos "${logout_path}(/|$|\?)" -ef jpg,jpeg,gif,css,tif,tiff,png,ttf,woff,woff2,ico,avif -ob -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
+        katana -u $1 -d 2 -H "Cookie: $2" -cos "${logout_path}(/|$|\?)" -ef jpg,jpeg,gif,css,tif,tiff,png,ttf,woff,woff2,ico,avif -ob -or -jc -jsl -kf all -fx -nc -j -o crawled_${dom}_${salt}.txt -silent &> /dev/null || true
     fi
 
     echo -e "\n[+] EXTRACTING VALID ENDPOINTS\n"
     if [[ -f crawled_${dom}_${salt}.txt ]]
     then
-        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep -vE '\.js($|\?)' | grep -v ? | tr -d '"' | anew -q endpoints_$dom.txt || true
+        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep $root_dom | grep -vE '\.js($|\?)' | grep -v ? | tr -d '"' | anew -q endpoints_$dom.txt || true
     fi
     [[ -f endpoints_$dom.txt ]] || : > endpoints_$dom.txt
     cat endpoints_$dom.txt 2>/dev/null || true
@@ -93,7 +94,7 @@ crawl() {
     echo -e "\n[+] EXTRACTING GET QUERIES\n"
     if [[ -f crawled_${dom}_${salt}.txt ]]
     then
-        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tr -d '"' | grep ? 2>/dev/null | anew -q queries_$dom.txt || true
+        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tr -d '"' | grep $root_dom | grep ? 2>/dev/null | anew -q queries_$dom.txt || true
     fi
     [[ -f queries_$dom.txt ]] || : > queries_$dom.txt
     cat queries_$dom.txt 2>/dev/null || true
@@ -101,21 +102,38 @@ crawl() {
     echo -e "\n[+] EXTRACTING FORMS\n"
     if [[ -f crawled_${dom}_${salt}.txt ]]
     then
-        jq '.response.forms // empty' crawled_${dom}_${salt}.txt 2>/dev/null | tee forms_$dom.txt || true
+        jq '.response.forms // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep $root_dom | tee forms_$dom.txt || true
     fi
     [[ -f forms_$dom.txt ]] || : > forms_$dom.txt
     cat forms_$dom.txt 2>/dev/null || true
 
     echo -e "\n[+] EXTRACTING DOMAINS\n"
-    cat crawled_${dom}_${salt}.txt| jq '.request.endpoint' | tr -d '"' | unfurl format %d | sort -u
+    cat crawled_${dom}_${salt}.txt| jq '.request.endpoint' | tr -d '"' | unfurl format %d | grep $root_dom | sort -u
 
     echo -e "\n[+] EXTRACTING JS FILES\n"
     if [[ -f crawled_${dom}_${salt}.txt ]]
     then
-        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep -E '\.js($|\?)' 2>/dev/null | tr -d '"' | anew -q js_files_$dom.txt || true
+        jq -r '.request.endpoint // empty' crawled_${dom}_${salt}.txt 2>/dev/null | grep $root_dom | grep -E '\.js($|\?)' 2>/dev/null | tr -d '"' | anew -q js_files_$dom.txt || true
     fi
     [[ -f js_files_$dom.txt ]] || : > js_files_$dom.txt
     cat js_files_$dom.txt 2>/dev/null || true
+
+    echo -e "\n[+] EXTRACTING EXTRA PATHS FROM JS FILES\n"
+    while read jsuri; do curl -ksL $jsuri | rg -oN "[\"'\`]((/|(\.\.?/)+)[^/\"'\`\s][^\"'\`\s]*|(https?:)?//([a-z0-9-]+\.)*${root_dom//./[.]}([/?#:][^\"'\`\s]*)?)[\"'\`]" | sed -E 's/^.//;s/.$//' | grep -v "}\|<\|\!\|*\|\\$\|,\|(\|)\|>" | anew -q js_links_$dom.txt; done < js_files_$dom.txt
+    cat js_links_$dom.txt
+
+    echo -e "\n[+] SEARCHING CREDENTIALS IN JS FILES...\n"
+    mkdir -p JS_STORED_FILES
+    while IFS= read -r jsuri; do
+        jsuri=${jsuri%$'\r'}                            # strip CR from CRLF files
+        [[ -z $jsuri ]] && continue                     # skip blank / trailing line
+        out="JS_STORED_FILES/${jsuri#*://}"                      # drop scheme
+        out=${out%%[?#]*}                               # drop ?query / #fragment
+        out=$(print -rn -- "$out" | tr -c 'A-Za-z0-9._/-' '_')
+        mkdir -p "${out:h}"
+        curl -ksL --fail -- "$jsuri" | js-beautify > "$out"
+    done < js_files_$dom.txt
+    trufflehog filesystem JS_STORED_FILES 2>/dev/null
 }
 
 # Extension Selector Function
